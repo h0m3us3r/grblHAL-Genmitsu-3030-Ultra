@@ -30,6 +30,11 @@ void SystemClock_Config(void);
 int main(void)
 {
     HAL_Init();
+#if VECT_TAB_OFFSET
+    // Started by a vendor bootloader that may leave the PLL running as SYSCLK:
+    // return to the reset clock state so SystemClock_Config() can program the PLL.
+    HAL_RCC_DeInit();
+#endif
     SystemClock_Config();
 
     __HAL_RCC_GPIOA_CLK_ENABLE();
