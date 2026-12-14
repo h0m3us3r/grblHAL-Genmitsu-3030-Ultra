@@ -43,6 +43,10 @@
 #endif
 
 #define HAS_BOARD_INIT              // boards/genmitsu_3030_ultra.c: $BL -> ROM bootloader (USB reflash)
+#ifndef GENMITSU_DISPLAY_ENABLE
+#define GENMITSU_DISPLAY_ENABLE 1   // status screen on the offline Controller's TFT (display only)
+#endif
+
 #define SERIAL_PORT             1   // USART1 PA9/PA10 -> CH340G USB-serial
 
 // Step pulse outputs (X/Y/Z on-board drivers, A on the external "EN STP DIR" header).

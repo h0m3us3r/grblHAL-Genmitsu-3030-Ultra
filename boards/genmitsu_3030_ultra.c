@@ -102,8 +102,16 @@ static status_code_t cmd_bootloader (sys_state_t state, char *args)
     return Status_OK; // never reached
 }
 
+#if GENMITSU_DISPLAY_ENABLE
+void genmitsu_display_init (void);
+#endif
+
 void board_init (void)
 {
+#if GENMITSU_DISPLAY_ENABLE
+    genmitsu_display_init();
+#endif
+
     static const sys_command_t bl_command_list[] = {
         { "BL", cmd_bootloader, { .noargs = On, .allow_blocking = On }, { .str = "with E-stop tripped: enter the ROM serial bootloader (reflash over USB)" } }
     };
