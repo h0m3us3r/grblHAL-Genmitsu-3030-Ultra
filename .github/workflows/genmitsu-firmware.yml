@@ -16,7 +16,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0            # tags, so the firmware reports its version in $I
 
@@ -36,14 +36,14 @@ jobs:
       - name: Build
         run: make -j"$(nproc)" release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ github.sha }}
           path: dist/
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/genmitsu-v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/firmware.bin
