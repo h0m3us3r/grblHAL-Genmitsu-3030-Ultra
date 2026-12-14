@@ -98,5 +98,12 @@ clean:
 
 $(OBJS): Makefile boards/genmitsu_3030_ultra_defaults.h
 
+# Rebuild the file that embeds the version whenever VERSION changes (it is only a -D flag otherwise).
+$(BUILD)/version.stamp: FORCE
+	@mkdir -p $(BUILD)
+	@echo '$(VERSION)' | cmp -s - $@ || echo '$(VERSION)' > $@
+$(BUILD)/boards/genmitsu_3030_ultra.o: $(BUILD)/version.stamp
+FORCE:
+
 -include $(OBJS:.o=.d)
-.PHONY: all release flash flash-image clean
+.PHONY: all release flash flash-image clean FORCE
