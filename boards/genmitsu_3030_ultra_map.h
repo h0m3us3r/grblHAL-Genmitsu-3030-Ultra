@@ -83,15 +83,22 @@
 #define M3_DIRECTION_PIN        12
 #endif
 
-// The router spindle is switched manually (switch on the spindle) - the board has no spindle control.
-// The "12V GND PWM" header (PA8, TIM1_CH1) is the laser-module port; build with SPINDLE0_ENABLE=0
-// (no driver spindle) for router use. Laser support would need an optional-enable PWM spindle.
 #define AUXOUTPUT0_PORT         GPIOC // "AIR" output -> coolant flood (M8)
 #define AUXOUTPUT0_PIN          2
 
-#if DRIVER_SPINDLE_ENABLE
-#error "This board has no spindle control: build with SPINDLE0_ENABLE=0"
+// Spindle: the 3030-PROVer Ultra's router spindle is switched by hand on the spindle itself, so the reference build
+// uses SPINDLE0_ENABLE=0 (no driver spindle). For a PWM spindle or a laser module on the "12V GND PWM" header the
+// stock firmware's assignment is used: PWM on PA8 (TIM1_CH1, stock: 1 kHz) and enable on PC5 (stock spindle/relay
+// output, unpopulated "RELAY" pads on V7.1). NOT TESTED on hardware.
+#if DRIVER_SPINDLE_ENABLE & SPINDLE_PWM
+#define SPINDLE_PWM_PORT_BASE   GPIOA_BASE
+#define SPINDLE_PWM_PIN         8
 #endif
+#if DRIVER_SPINDLE_ENABLE & SPINDLE_ENA
+#define SPINDLE_ENABLE_PORT     GPIOC
+#define SPINDLE_ENABLE_PIN      5
+#endif
+// No spindle direction output: grblHAL then downgrades SPINDLE_PWM0 to enable + PWM (with a build warning).
 
 #if COOLANT_ENABLE & COOLANT_FLOOD
 #define COOLANT_FLOOD_PORT      AUXOUTPUT0_PORT
@@ -114,7 +121,7 @@
 #endif
 
 // Not mapped (offline Controller / MPG accessory, unused for USB operation):
-//   PA8 laser PWM header (see above); PC5 output of unknown purpose (stock fw sets it low).
+//   PA8 / PC5 unless a spindle is enabled (see above).
 //   SPI2 PB13/PB14/PB15 shared by the Controller LCD (CS PB12, DC PB9), SD (CS PB1) and W25Q64.
 //   MPG handwheel A/B PA0/PA1, axis select PC13/PC14/PC15/PC3, scale PB3/PB5; Controller knob PC6/PC7;
 //   Controller key PB0; beeper PB4; USART3 PB10/PB11.
