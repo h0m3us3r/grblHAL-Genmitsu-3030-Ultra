@@ -179,8 +179,8 @@ Needs `make`, `python3` and an `arm-none-eabi-gcc` toolchain (the releases use
 [xPack 15.2.1-1.1](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/tag/v15.2.1-1.1)).
 
 ```
-git clone -b genmitsu-3030-ultra https://github.com/<this fork>/STM32F1xx.git
-cd STM32F1xx
+git clone -b genmitsu-3030-ultra https://github.com/h0m3us3r/grblHAL-Genmitsu-3030-Ultra.git
+cd grblHAL-Genmitsu-3030-Ultra
 git submodule update --init grbl keypad motors odometer plugins spindle eeprom
 make release          # -> dist/firmware.bin
 ```
