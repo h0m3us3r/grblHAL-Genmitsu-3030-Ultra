@@ -30,6 +30,7 @@
 #if defined(BOARD_GENMITSU_3030_ULTRA)
 
 #include "grbl/hal.h"
+#include "grbl/core_handlers.h"
 
 // GD32F103 (and STM32F103) system memory: ROM bootloader vector table. Read from the chip:
 // SP 0x200013FC, reset 0x1FFFF015.
@@ -106,6 +107,21 @@ static status_code_t cmd_bootloader (sys_state_t state, char *args)
 void genmitsu_display_init (void);
 #endif
 
+#ifndef GENMITSU_FW_VERSION
+#define GENMITSU_FW_VERSION "dev"
+#endif
+
+static on_report_options_ptr on_report_options;
+
+// $I shows which Genmitsu board-support build is installed: [PLUGIN:Genmitsu 3030 Ultra <version>]
+static void onReportOptions (bool newopt)
+{
+    on_report_options(newopt);
+
+    if(!newopt)
+        hal.stream.write("[PLUGIN:Genmitsu 3030 Ultra " GENMITSU_FW_VERSION "]" ASCII_EOL);
+}
+
 void board_init (void)
 {
 #if GENMITSU_DISPLAY_ENABLE
@@ -122,6 +138,9 @@ void board_init (void)
     };
 
     system_register_commands(&bl_commands);
+
+    on_report_options = grbl.on_report_options;
+    grbl.on_report_options = onReportOptions;
 }
 
 #endif // BOARD_GENMITSU_3030_ULTRA

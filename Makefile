@@ -1,16 +1,15 @@
 # Standalone build for the Genmitsu 3030-PROVer Ultra (RYC-GC4D3-V7.1, GD32F103RCT6) grblHAL port.
-# Toolchain: xPack arm-none-eabi-gcc (../tools/arm-gcc, or any arm-none-eabi-gcc on PATH).
+# Needs arm-none-eabi-gcc (tested: xPack 15.2.1-1.1) on PATH, or TOOLCHAIN=/path/to/bin/arm-none-eabi-
 #
-#   make            -> build/firmware.elf, build/firmware.bin (linked at 0x08006800, behind the vendor bootloader)
-#   make flash      -> program build/firmware.bin at 0x08006800 over SWD (Pi Debug Probe); bootloader untouched
+#   make                -> build/firmware.bin (linked at 0x08006800, behind the vendor bootloader)
+#   make release        -> dist/firmware.bin + dist/SHA256SUMS (the file for SD-card or USB flashing)
+#   make flash          -> program build/firmware.bin at 0x08006800 over SWD with OpenOCD (CMSIS-DAP probe)
+#   make flash-image IMAGE=file.bin  -> same for any app image (e.g. a vendor firmware.bin)
 #   make clean
 #
-# firmware.bin is also the file the vendor bootloader takes from the offline Controller's SD card.
+# Options: GENMITSU_DISPLAY_ENABLE=0 (no Controller screen), N_AXIS=4 (A axis on the external driver header, untested)
 
-TOOLCHAIN ?= $(abspath ../tools/arm-gcc/bin)/arm-none-eabi-
-ifeq ($(wildcard $(TOOLCHAIN)gcc),)
-TOOLCHAIN := arm-none-eabi-
-endif
+TOOLCHAIN ?= arm-none-eabi-
 CC      := $(TOOLCHAIN)gcc
 OBJCOPY := $(TOOLCHAIN)objcopy
 SIZE    := $(TOOLCHAIN)size
@@ -18,7 +17,12 @@ SIZE    := $(TOOLCHAIN)size
 BUILD   ?= build
 APP_OFFSET ?= 0x6800
 
-BOARD_DEFS ?= -DBOARD_GENMITSU_3030_ULTRA= -DUSB_SERIAL_CDC=0 -DN_AXIS=3 -DSPINDLE0_ENABLE=0
+N_AXIS ?= 3
+GENMITSU_DISPLAY_ENABLE ?= 1
+VERSION ?= $(shell git describe --tags --match 'genmitsu-v*' --always --dirty 2>/dev/null || echo unknown)
+
+BOARD_DEFS ?= -DBOARD_GENMITSU_3030_ULTRA= -DUSB_SERIAL_CDC=0 -DN_AXIS=$(N_AXIS) -DSPINDLE0_ENABLE=0 \
+              -DGENMITSU_DISPLAY_ENABLE=$(GENMITSU_DISPLAY_ENABLE) -DGENMITSU_FW_VERSION=\"$(VERSION)\"
 
 DEFS := -DSTM32F103xE -DUSE_HAL_DRIVER -DOVERRIDE_MY_MACHINE \
         -DVECT_TAB_OFFSET=$(APP_OFFSET) -DRX_BUFFER_SIZE=512 -DNVS_SIZE=1536 \
@@ -61,12 +65,19 @@ $(BUILD)/firmware.elf: $(OBJS)
 
 $(BUILD)/firmware.bin: $(BUILD)/firmware.elf
 	$(OBJCOPY) -O binary $< $@
-	@python3 -I ../tools/check_app_image.py $@ $(APP_OFFSET)
+	@python3 -I scripts/check_app_image.py $@ $(APP_OFFSET)
 
-OPENOCD ?= ../tools/openocd/bin/openocd
+release: $(BUILD)/firmware.bin
+	@mkdir -p dist
+	cp $(BUILD)/firmware.bin dist/firmware.bin
+	cd dist && sha256sum firmware.bin > SHA256SUMS
+	@echo "dist/firmware.bin ($(VERSION)) ready - copy it to the Controller SD card root as firmware.bin"
+
+OPENOCD ?= openocd
 PROBE_SERIAL ?=
+PRE_FLASH ?= true
 flash: $(BUILD)/firmware.bin
-	../tools/probe_free.sh
+	$(PRE_FLASH)
 	$(OPENOCD) -f interface/cmsis-dap.cfg $(if $(PROBE_SERIAL),-c "adapter serial $(PROBE_SERIAL)") \
 	  -c "transport select swd" -c "adapter speed 2000" -c "set CPUTAPID 0" -c "set FLASH_SIZE 0x40000" \
 	  -f target/stm32f1x.cfg -c "init" -c "reset halt" \
@@ -74,13 +85,8 @@ flash: $(BUILD)/firmware.bin
 	  -c "verify_image $(BUILD)/firmware.bin $(shell printf '0x%x' $$((0x08000000 + $(APP_OFFSET))))" \
 	  -c "reset run" -c "shutdown"
 
-# Put the shipped stock app (V3.9, read from this board) back. Bootloader untouched either way.
-STOCK_APP ?= ../readout/stock-ultra-v3.9-app_firmware.bin
-restore-stock:
-	$(MAKE) flash-image IMAGE=$(STOCK_APP)
-
 flash-image:
-	../tools/probe_free.sh
+	$(PRE_FLASH)
 	$(OPENOCD) -f interface/cmsis-dap.cfg $(if $(PROBE_SERIAL),-c "adapter serial $(PROBE_SERIAL)") \
 	  -c "transport select swd" -c "adapter speed 2000" -c "set CPUTAPID 0" -c "set FLASH_SIZE 0x40000" \
 	  -f target/stm32f1x.cfg -c "init" -c "reset halt" \
@@ -88,9 +94,9 @@ flash-image:
 	  -c "reset run" -c "shutdown"
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf $(BUILD) dist
 
 $(OBJS): Makefile boards/genmitsu_3030_ultra_defaults.h
 
 -include $(OBJS:.o=.d)
-.PHONY: all flash flash-image restore-stock clean
+.PHONY: all release flash flash-image clean

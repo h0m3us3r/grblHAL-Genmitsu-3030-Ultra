@@ -1,0 +1,52 @@
+name: Genmitsu 3030-PROVer Ultra firmware
+
+# Builds firmware.bin on every change to the Genmitsu board support; on a tag "genmitsu-vX.Y.Z" it also publishes a
+# GitHub Release with firmware.bin (ready for the SD card / USB flasher) and SHA256SUMS attached.
+on:
+  push:
+    branches: [genmitsu-3030-ultra]
+    tags: ['genmitsu-v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # tags, so the firmware reports its version in $I
+
+      - name: Submodules used by the build
+        # Init only these paths: upstream also has a stale gitlink (Src/spindle) that breaks a blanket --recursive init.
+        run: git submodule update --init grbl keypad motors odometer plugins spindle eeprom
+
+      - name: Toolchain - xPack arm-none-eabi-gcc 15.2.1-1.1 (checksum verified)
+        run: |
+          base=https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1
+          f=xpack-arm-none-eabi-gcc-15.2.1-1.1-linux-x64.tar.gz
+          curl -fsSLO "$base/$f" && curl -fsSLO "$base/$f.sha"
+          sha256sum -c "$f.sha"
+          tar -xzf "$f"
+          echo "$PWD/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: make -j"$(nproc)" release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ github.sha }}
+          path: dist/
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/genmitsu-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/firmware.bin
+            dist/SHA256SUMS
+          body_path: docs/RELEASE_BODY.md
+          generate_release_notes: true
